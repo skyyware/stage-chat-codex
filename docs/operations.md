@@ -404,11 +404,15 @@ Repeat these sequences when changing the supported CLI; action details can
 omit navigation references even when the backend request completes.
 
 The probe reports `responses_fixture_http_status` separately from
-`search_fixture_http_statuses`. A successful model response can follow a
+`search_fixture_http_statuses`, which lists distinct search statuses without
+preserving request order. A successful model response can follow a
 failed search endpoint. CLI 0.159.3 does not expose that search HTTP status
 through its supported completion events. Without a completed receipt, the
 adapter reports `InvalidResponse`; the optional diagnostic has no provider
 HTTP status. It must not infer 503 from an otherwise successful model response.
+Run `failed` and `navigation-failed` with `--diagnostics` when changing this
+path. The CLI-event decoder has no provider diagnostic for a missing receipt;
+the public connector classifies that local rejection as `invalid_response`.
 
 The fixture's matching product and answer markers check transport isolation.
 They do not validate the caller's schema or prove that a recommendation follows

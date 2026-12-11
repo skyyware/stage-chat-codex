@@ -213,9 +213,11 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                     expected["completed_searches"] = 1
                 else:
                     expected = {"status": "failure", "reason": "invalid_response"}
-            if diagnostics and provider_error:
-                classes = {400: "unknown", 401: "authentication", 403: "permission_denied", 429: "rate_limit", 503: "provider_service"}
-                expected.update(failure_class=classes[provider_status], provider_http_status=None if provider_status == 400 else provider_status)
+            if diagnostics and expected["status"] == "failure":
+                expected.update(failure_class=None, provider_http_status=None)
+                if provider_error:
+                    classes = {400: "unknown", 401: "authentication", 403: "permission_denied", 429: "rate_limit", 503: "provider_service"}
+                    expected.update(failure_class=classes[provider_status], provider_http_status=None if provider_status == 400 else provider_status)
             if decoded != expected:
                 shapes = []
                 for line in result.stdout.splitlines():

@@ -25,6 +25,8 @@ successful search. The decoder now accepts completed open and find receipts
 for both references and URLs without counting navigation as another search.
 The wire probe exercises that sequence and separately reports model-endpoint
 and search-endpoint statuses. Schema and source validation remain with callers.
+With diagnostics enabled, the probe also checks the nullable diagnostic fields
+of a rejected search receipt, including failure after an earlier valid search.
 
 ## 0.3.1 - 2026-11-23
 
@@ -48,16 +50,18 @@ The adapter accepts one decodable JPEG up to 4 MiB, 4096 pixels per side and
 Stage Chat request and connector contracts remain unchanged.
 
 The CLI receives the image through a private temporary file and treats it as
-untrusted input. All tools stay disabled. The file is removed after completion,
+untrusted input. Tool-disabling flags remain unchanged. The file is removed after completion,
 provider failure, malformed output, cancellation or timeout. Unexpected process
 death can bypass cleanup; applications own recovery and provider authorization.
 Original image bytes, including metadata, are sent unchanged.
 
 Local checks cover validation, permissions, exact image bytes, cleanup and
 unchanged text behavior. The wire probe adds `--image` to verify image isolation,
-tool-free requests, disabled response storage and absence of retained content
+empty top-level tool lists, disabled response storage and absence of retained content
 against a local synthetic provider. No account credentials or real provider
 calls are used for these checks.
+The historical probe did not inspect nested `additional_tools`; these results
+do not establish that every effective tool list was empty.
 
 ## 0.2.4 — 2026-11-13
 
@@ -68,9 +72,10 @@ Other unverified versions still fail before receiving conversation data.
 
 The synthetic wire probe now decodes actual CLI output through the connector's
 event decoder. Default and Fast requests passed success and rejection at three
-concurrent requests on macOS with CLI 0.167.0, Luna/Low and PHP 8.4.27, without
-tools, provider response storage or retained conversation markers. No real
+concurrent requests on macOS with CLI 0.167.0, Luna/Low and PHP 8.4.27, with
+empty top-level tool lists, no provider response storage and no retained conversation markers. No real
 provider completion or account change was part of this compatibility check.
+Nested `additional_tools` was not inspected by this historical probe.
 
 The blocked-stdin test now leaves time for both PHP process startups while
 retaining a strict deadline and child-reaping checks. Documentation distinguishes
@@ -129,12 +134,15 @@ effort. Invalid tiers fail locally; provider rejection never triggers a model
 or tier fallback. Omitting the option preserves the previous profile.
 
 Default and Fast wire probes verify success, rejection, exact model/tier,
-tool-free requests, disabled response storage, and three concurrent processes.
+empty top-level tool lists, disabled response storage, and three concurrent processes.
+Nested `additional_tools` was not inspected by this historical probe.
 Provider-confirmed served-tier metadata and latency guarantees are not exposed.
 
 ## 0.1.0 — 2026-10-01
 
 Initial MIT Codex CLI implementation of Stage Chat. The adapter uses private
-directories, stdin input, an ephemeral tool-free profile, bounded output,
+directories, stdin input, an ephemeral profile with tool-disabling flags, bounded output,
 cancellation, child cleanup, and content-free failures. CLI versions 0.159.2
 and 0.159.3 are supported. Applications own retrieval, policy, and rendering.
+Initial wire checks inspected only top-level tools; they did not establish
+that nested `additional_tools` was empty.

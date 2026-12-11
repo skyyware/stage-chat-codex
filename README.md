@@ -269,7 +269,8 @@ level. The tests need PHP's POSIX extension.
 The Python probe runs the actual CLI against a local synthetic server. It needs
 no account or model call. It verifies the exact model, service tier and reasoning
 effort. It decodes the actual CLI output with the connector's event decoder.
-It also checks that the request has no tools, response storage is disabled,
+It also checks both tool lists: no tools for ordinary planning, or only
+`web.run` for separate search. It checks that response storage is disabled,
 personal configuration is ignored, context stays in the user data,
 the JSON answer arrives and no prompt or answer marker appears in the temporary
 CLI home. It checks successful and failed provider responses, known conversation
