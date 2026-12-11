@@ -2,7 +2,8 @@
 
 Use the Codex CLI as a stateless chat provider from PHP. Each request returns
 one JSON answer. There is no conversation database or shared agent session.
-PHP 8.4 or newer, macOS or Linux, MIT licensed.
+PHP 8.4 or newer, macOS or Linux, MIT licensed. The bundled public Codex model
+definition has its own [Apache 2.0 license and provenance](resources/README.md).
 
 The current connector accepts Codex CLI 0.159.2, 0.159.3, 0.160.0 and 0.167.0. Other versions
 fail before receiving conversation data. Run the wire probe for the deployed
@@ -77,6 +78,15 @@ must advertise the exact model, reasoning effort and tier. Invalid or missing
 metadata fails before the CLI starts. A catalog check proves advertised
 capabilities; account access still requires a successful provider call.
 See [reasoning and Ultrafast limits](docs/operations.md#reasoning-and-ultrafast).
+
+For tool-free planning on CLI 0.159.3, opt the application's normal `Codex`
+instance into `model: 'gpt-6-astra'`, `reasoningEffort: 'medium'` and
+`modelCatalogPath: '/srv/stage-chat/vendor/skyyware/stage-chat-codex/resources/search-model-0.159.3.json'`.
+Use the actual protected package path. This call retains `web_search=disabled`;
+the fixed catalog removes model-defined execution and agent capabilities.
+Default and Fast tiers have a [dedicated wire check](docs/operations.md#live-search-verification).
+Disabling feature flags alone does not establish a tool-free request for every
+model catalog. Installing the package changes no existing caller's selection.
 
 For that example, `answer.json` can contain:
 
@@ -221,8 +231,9 @@ against the supplied frames before using it. The connector does not extract
 frames, select a thumbnail itself, or validate the meaning of a model answer.
 
 The image reaches the provider as user data. Text inside it grants no tool
-permissions. The same tool-free profile, model, tier, deadline and output
-limits apply. A private temporary file exists during completion and is removed
+permissions. The same selected model catalog, disabling flags, tier, deadline
+and output limits apply; verify the effective tools for that combination.
+A private temporary file exists during completion and is removed
 on return, provider failure, cancellation or timeout. Configure a suitable
 private runtime temp location; see [image lifecycle](docs/operations.md#image-lifecycle).
 Bytes are sent unchanged, including metadata: strip metadata in the application

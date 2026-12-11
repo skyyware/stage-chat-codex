@@ -12,6 +12,15 @@ Verify the real executable and run the probe under the same service identity
 as PHP. The paths below assume `/opt/codex/0.159.3/codex`; use the actual
 verified installation path on your host.
 
+Model metadata can offer execution or agent tools despite disabled feature
+flags. Check both top-level `tools` and Responses Lite
+`input[type=additional_tools].tools` for the exact deployed selection. The
+[fixed Astra planning catalog](#live-search-verification) provides an opt-in
+tool-free configuration; existing callers are not changed automatically.
+The historical matrices below checked only top-level tools. Their other
+observations still apply, but they do not establish absence of tools in the
+second location. The probe now checks both.
+
 ## Authentication and files
 
 For a service account named `stagechat`, prepare the directories during host
@@ -64,8 +73,9 @@ deployment host before using this arrangement there.
 ## Image lifecycle
 
 `Codex::complete($request, image: new JpegImage($jpegBytes))` attaches one JPEG
-through the CLI's `--image` option. The `view_image` tool remains disabled, as
-do all other tools. The model receives the image as untrusted user input.
+through the CLI's `--image` option. The `view_image` feature remains disabled.
+Verify the effective tool declarations for the selected model as described
+above. The model receives the image as untrusted user input.
 The existing text-only command and stdin format remain unchanged.
 
 The value object checks a 4 MiB encoded-byte limit, a 4096-pixel side limit,

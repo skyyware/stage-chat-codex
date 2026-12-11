@@ -21,7 +21,7 @@ You do not need access to the website repository to contribute.
 
 The fake CLI and wire probe do not need an account or paid model call. Keep
 their assertions intact. An authenticated smoke test needs separate, explicit
-synthetic-input scope. Do not introduce tools, arbitrary CLI arguments,
+synthetic-input scope. Do not introduce caller-controlled tools, arbitrary CLI arguments,
 environment passthrough, silent model fallback, or conversation persistence.
 
 Use explicit PHP types and constructors; PHPStan runs at maximum level.

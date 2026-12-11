@@ -15,6 +15,11 @@ search endpoint. It verifies live access, tool scope, search receipts,
 concurrent isolation and content retention without using an account.
 Application owners verify their installed binary and approved service access.
 
+Ordinary `Codex` callers may explicitly select the packaged model catalog for
+tool-free Astra/Medium planning. This leaves search disabled. Documentation
+now distinguishes disabling flags from the effective tool declarations and
+qualifies historical checks that inspected only the top-level list.
+
 ## 0.3.1 - 2026-11-23
 
 Adds an optional `DiagnosticReceiver` to an individual `Codex` instance.
