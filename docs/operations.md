@@ -115,8 +115,9 @@ answer schema. Never borrow another service's credentials for this check.
 On 17 November 2026, text and image wire matrices passed on macOS with CLI
 0.167.0 and Linux with CLI 0.159.3, PHP 8.4.27 and Luna/Low. Each host checked
 default and Fast tiers, success and rejection, and three concurrent requests.
-The 48 synthetic requests preserved exact selection, exposed no tools, sent
+The 48 synthetic requests preserved exact selection, had empty top-level tool lists, sent
 `store: false`, and left no content markers or known conversation rows.
+The nested `additional_tools` list was not checked in this historical matrix.
 Image cases also preserved each request's exact JPEG bytes and left no image
 payloads in the CLI home. Linux used an isolated unprivileged identity; deployment
 identity and authenticated image acceptance remain application checks.
@@ -153,8 +154,9 @@ not a latency guarantee or an independent audit of provider scheduling.
 The 0.2 profile was checked with the direct Codex CLI 0.159.3 executable.
 Default and Fast synthetic wire probes passed at three concurrent requests,
 for success and provider rejection. Fast sent `priority`; the default sent
-no tier. Both kept the selected model and `low` reasoning effort, exposed no
-tools, and sent `store: false`. A rejected Fast tier produced no fallback call.
+no tier. Both kept the selected model and `low` reasoning effort, had empty
+top-level tool lists, and sent `store: false`. Nested `additional_tools` was
+not checked. A rejected Fast tier produced no fallback call.
 Known conversation tables were empty and no content markers remained in the
 isolated CLI home. CLI metadata files were expected.
 
@@ -231,17 +233,19 @@ with direct CLI 0.159.3 under the application's unprivileged service identity.
 The tested source and schema matched the package checkout. It uses Sol/Low
 and Astra/Max, each with the default and Fast
 tiers. It checks success and provider rejection at three concurrent requests,
-exact model, reasoning and tier, no tools, `store: false`, no retained content
+exact model, reasoning and tier, empty top-level tool lists, `store: false`, no retained content
 markers and empty known conversation tables. These are synthetic provider
 checks; they do not establish Max latency or authenticated provider acceptance.
+The nested `additional_tools` list was not checked in this historical matrix.
 
 The 0.2.3 matrix also passed with a models-only export of genuine catalog
 metadata. Both tested hosts ran Sol/Low without a catalog using default and
 Fast, plus Astra/Max with the explicit catalog using default, Fast and Ultrafast.
-All 60 synthetic requests preserved exact selection, exposed no tools, sent
+All 60 synthetic requests preserved exact selection, had empty top-level tool lists, sent
 `store: false`, and left no content markers or known conversation rows. Successful
 and rejected responses passed at three concurrent requests. No paid provider
 completion or account change was part of this package verification.
+The nested `additional_tools` list was not checked in this historical matrix.
 
 ### CLI 0.167.0 compatibility
 
@@ -249,8 +253,9 @@ On 13 November 2026, the unchanged profile passed on macOS with the direct
 Codex CLI 0.167.0 executable, PHP 8.4.27 and GPT-6 Luna/Low. The default and
 Fast tiers each passed success and provider-rejection cases at three concurrent
 requests. All twelve synthetic requests preserved the model and reasoning,
-exposed no tools, sent `store: false`, and left no request or answer markers
+had empty top-level tool lists, sent `store: false`, and left no request or answer markers
 or known conversation rows. Fast sent `priority`.
+The nested `additional_tools` list was not checked in this historical matrix.
 
 The probe also passes the real CLI event stream through the connector's
 `Events` decoder, checking the answer digest or sanitized failure category.
@@ -265,6 +270,11 @@ under two seconds against a five-second fixture. Its previous 250 ms budget
 could expire during the two PHP process startups before the blocking fixture
 started. The test still requires the fixture's PID and verifies that child is
 reaped; the production deadline and cleanup behavior are unchanged.
+
+The fake CLI publishes its PID readiness marker atomically after finishing
+image metadata capture. Cancellation can otherwise stop that capture halfway
+through and leave the cleanup test with an incomplete JSON receipt. Keep this
+ordering when extending the fixture; the image cancellation case checks it.
 
 ## What is retained
 
@@ -367,6 +377,11 @@ python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-a
 python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event failed
 python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event missing-results
 python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event hosted-failed
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event open-reference --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event find-reference
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event reference-only
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event navigation-failed
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event navigation-missing-results
 ```
 
 The fixture makes the real CLI call a loopback search endpoint. It checks
@@ -377,6 +392,28 @@ answer afterward. An `empty` case proves that zero hits still represent an
 executed search. A `hosted-completed` event without the standalone receipt
 also fails. Both tool declaration locations must be checked: top-level
 `tools` and Responses Lite `input[type=additional_tools].tools`.
+
+The CLI's [action mapping](https://github.com/openai/codex/blob/01fc69f4026735edfdf6789820549727a4867b11/codex-rs/ext/web-search/src/tool.rs)
+describes opening a result reference as `other`, while a literal URL
+becomes `open_page`. A find operation on a reference has `find_in_page` with
+no URL. The adapter accepts their completed backend receipts without adding
+to the search count. It still requires a separately completed search and
+rejects missing receipts, unfinished calls and unknown action types.
+`open-url` and `find-url` provide the corresponding literal-URL controls.
+Repeat these sequences when changing the supported CLI; action details can
+omit navigation references even when the backend request completes.
+
+The probe reports `responses_fixture_http_status` separately from
+`search_fixture_http_statuses`. A successful model response can follow a
+failed search endpoint. CLI 0.159.3 does not expose that search HTTP status
+through its supported completion events. Without a completed receipt, the
+adapter reports `InvalidResponse`; the optional diagnostic has no provider
+HTTP status. It must not infer 503 from an otherwise successful model response.
+
+The fixture's matching product and answer markers check transport isolation.
+They do not validate the caller's schema or prove that a recommendation follows
+from a source. The adapter accepts a final JSON object; the application must
+validate its fields and source claims even when `completedSearches` is positive.
 
 For a tool-free planning call, opt that application's normal `Codex` instance
 into the same protected package catalog through `Options::$modelCatalogPath`.
@@ -415,16 +452,17 @@ completion using its service account. Confirm a valid answer, cancellation behav
 no conversation logging and the application's concurrency limits.
 
 The initial local verification used Codex 0.159.2 with `gpt-6.1-sol` and
-`gpt-6-luna`. Both synthetic wire probes exposed no tools and retained no content
+`gpt-6-luna`. Both synthetic wire probes had empty top-level tool lists and retained no content
 markers. One real `gpt-6.1-sol` completion through the PHP connector returned the
 expected JSON answer in 6.68 seconds. This is a smoke test, not a latency target.
 On 2026-10-01, the deployment owner also ran the probe on Linux with the direct
 Codex 0.159.3 executable, `gpt-6-luna` and three concurrent requests under an
 isolated service account. Both successful responses and provider errors passed.
-There were no exposed tools, retained content markers or conversation-table
+There were no top-level tool declarations, retained content markers or conversation-table
 rows, and response storage was disabled. The tested source and probe files
 matched the `v0.1.0` release. This check used a local synthetic provider; it is
 separate from the authenticated application check on that host.
+Neither historical matrix checked nested `additional_tools`.
 
 Relevant upstream references are [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)
 and the [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).

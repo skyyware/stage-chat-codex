@@ -21,7 +21,24 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
     markers = {"stage-request-" + uuid.uuid4().hex: "stage-response-" + uuid.uuid4().hex for _ in range(concurrency)}
     captured = []
     searches = []
+    search_statuses = []
     failures = []
+    navigation = {
+        "open-reference": {"open": [{"ref_id": "turn0search0"}]},
+        "open-url": {"open": [{"ref_id": "https://example.com/item"}]},
+        "find-reference": {"find": [{"ref_id": "turn0search0", "pattern": "Synthetic"}]},
+        "find-url": {"find": [{"ref_id": "https://example.com/item", "pattern": "Synthetic"}]},
+        "navigation-failed": {"open": [{"ref_id": "turn0search0"}]},
+        "navigation-missing-results": {"open": [{"ref_id": "turn0search0"}]},
+    }
+
+    def commands_for(criterion):
+        if search_event == "reference-only":
+            return [{"open": [{"ref_id": "turn0search0"}]}]
+        commands = [{"search_query": [{"q": criterion}]}]
+        if search_event in navigation:
+            commands.append(navigation[search_event])
+        return commands
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -39,11 +56,15 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                 response_marker = matching[0]
                 if self.path.endswith('/alpha/search'):
                     searches.append(request)
-                    self.send_response(503 if search_event == "failed" else 200)
+                    is_navigation = "open" in request.get("commands", {}) or "find" in request.get("commands", {})
+                    status = 503 if search_event == "failed" or search_event == "navigation-failed" and is_navigation else 200
+                    search_statuses.append(status)
+                    self.send_response(status)
                     self.send_header("Content-Type", "application/json")
                     self.end_headers()
-                    receipt = {"encrypted_output": "synthetic", "output": response_marker}
-                    if search_event != "missing-results":
+                    output = response_marker if search_event == "empty" else "turn0search0 | Synthetic item | " + response_marker + " | https://example.com/item"
+                    receipt = {"encrypted_output": "synthetic", "output": output}
+                    if search_event != "missing-results" and not (search_event == "navigation-missing-results" and is_navigation):
                         receipt["results"] = [] if search_event == "empty" else [{"type": "text_result", "ref_id": "turn0search0",
                             "url": "https://example.com/item", "title": "Synthetic item", "snippet": response_marker}]
                     self.wfile.write(json.dumps(receipt).encode())
@@ -80,7 +101,9 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                     ("response.output_item.done", {"output_index": 0, "item": message}),
                     ("response.completed", {"response": response}),
                 ]
-                has_result = any(item.get("type") == "function_call_output" for item in request.get("input", []))
+                completed_calls = sum(item.get("type") == "function_call_output" for item in request.get("input", []))
+                criterion = next(key for key in markers if key in json.dumps(request))
+                commands = commands_for(criterion)
                 if live_search and search_event.startswith("hosted-"):
                     for _, body in events:
                         if "output_index" in body:
@@ -90,10 +113,9 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                     response["output"].insert(0, search)
                     events.insert(1, ("response.output_item.added", {"output_index": 0, "item": dict(search, status="in_progress")}))
                     events.insert(2, ("response.output_item.done", {"output_index": 0, "item": search}))
-                elif live_search and not provider_error and search_event != "absent" and not has_result:
-                    criterion = next(key for key in markers if key in json.dumps(request))
-                    call = {"id": "fc_probe", "type": "function_call", "call_id": "ws_probe", "namespace": "web", "name": "run",
-                            "arguments": json.dumps({"search_query": [{"q": criterion}]})}
+                elif live_search and not provider_error and search_event != "absent" and completed_calls < len(commands):
+                    call = {"id": "fc_probe_" + str(completed_calls), "type": "function_call", "call_id": "ws_probe_" + str(completed_calls), "namespace": "web", "name": "run",
+                            "arguments": json.dumps(commands[completed_calls])}
                     response["output"] = [call]
                     events = [("response.created", {"response": {"id": "resp_probe", "status": "in_progress"}}),
                               ("response.output_item.added", {"output_index": 0, "item": dict(call, arguments="")}),
@@ -167,7 +189,8 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
             server_thread.join(timeout=2)
 
         expects_search = live_search and not provider_error and search_event != "absent" and not search_event.startswith("hosted-")
-        expected_requests = concurrency * (2 if expects_search else 1)
+        expected_calls = len(commands_for(next(iter(markers)))) if expects_search else 0
+        expected_requests = concurrency * (1 + expected_calls)
         if failures or len(captured) != expected_requests:
             raise RuntimeError("Unexpected synthetic request count: " + json.dumps({"captured": len(captured), "searches": len(searches), "errors": failures, "exit_codes": [r.returncode for r in results]}))
         for result, response_marker in zip(results, markers.values()):
@@ -186,7 +209,7 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                 "status": "complete", "answer_sha256": hashlib.sha256(response_marker.encode()).hexdigest(),
             }
             if live_search and not provider_error:
-                if search_event in ["completed", "empty"]:
+                if search_event in ["completed", "empty", "open-reference", "open-url", "find-reference", "find-url"]:
                     expected["completed_searches"] = 1
                 else:
                     expected = {"status": "failure", "reason": "invalid_response"}
@@ -248,7 +271,11 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                 raise RuntimeError("Search did not request live web access")
             if search.get("settings", {}).get("allowed_callers") != ["direct"] or search.get("model") != model:
                 raise RuntimeError("Search caller or model changed")
-        if len(searches) != (concurrency if expects_search else 0):
+        for criterion in markers:
+            observed = [search.get("commands") for search in searches if criterion in json.dumps(search)]
+            if observed != (commands_for(criterion) if expects_search else []):
+                raise RuntimeError("Search and navigation sequence changed")
+        if len(searches) != concurrency * expected_calls:
             raise RuntimeError("Unexpected number of search endpoint calls")
         for file in root.rglob("*"):
             if file.is_file() and not file.is_symlink():
@@ -277,8 +304,11 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                           "response_storage": False, "content_markers_on_disk": 0, "content_rows": 0, "concurrency": concurrency,
                           "connector_decoder": "verified",
                           "connector_result": expected["status"],
+                          "completed_searches": expected.get("completed_searches"),
+                          "search_endpoint_calls": len(searches),
                           "diagnostics": diagnostics,
-                          "fixture_http_status": provider_status if provider_error else 200,
+                          "responses_fixture_http_status": provider_status if provider_error else 200,
+                          "search_fixture_http_statuses": sorted(set(search_statuses)),
                           "images_per_request": 1 if image else 0,
                           "image_content": "verified" if image else "absent",
                           "scenario": "provider-error" if provider_error else search_event if live_search else "success", "provider": "local synthetic fixture"}))
@@ -295,7 +325,7 @@ parser.add_argument("--concurrency", type=int, choices=range(1, 4), default=1)
 parser.add_argument("--image", action="store_true")
 parser.add_argument("--diagnostics", action="store_true")
 parser.add_argument("--web-search", action="store_true")
-parser.add_argument("--search-event", choices=["completed", "empty", "absent", "failed", "missing-results", "hosted-completed", "hosted-failed"], default="completed")
+parser.add_argument("--search-event", choices=["completed", "empty", "absent", "failed", "missing-results", "hosted-completed", "hosted-failed", "open-reference", "open-url", "find-reference", "find-url", "reference-only", "navigation-failed", "navigation-missing-results"], default="completed")
 arguments = parser.parse_args()
 for status in ([200, 400, 401, 403, 429, 503] if arguments.diagnostics else [200, 400]):
     run(os.path.abspath(arguments.binary), os.path.abspath(arguments.php), arguments.model, arguments.service_tier, arguments.reasoning_effort, arguments.model_catalog, arguments.concurrency, status != 200, arguments.image, arguments.diagnostics, status, arguments.web_search, arguments.search_event)

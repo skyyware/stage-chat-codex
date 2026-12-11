@@ -56,9 +56,7 @@ final class SearchEvents
                 break;
             case 'open_page':
             case 'find_in_page':
-                if (!is_string($action['url'] ?? null) || trim($action['url']) === '') {
-                    throw new Failure(FailureReason::InvalidResponse);
-                }
+            case 'other':
                 break;
             default:
                 throw new Failure(FailureReason::InvalidResponse);

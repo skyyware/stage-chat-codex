@@ -20,6 +20,12 @@ tool-free Astra/Medium planning. This leaves search disabled. Documentation
 now distinguishes disabling flags from the effective tool declarations and
 qualifies historical checks that inspected only the top-level list.
 
+Independent review caught reference-based navigation being rejected after a
+successful search. The decoder now accepts completed open and find receipts
+for both references and URLs without counting navigation as another search.
+The wire probe exercises that sequence and separately reports model-endpoint
+and search-endpoint statuses. Schema and source validation remain with callers.
+
 ## 0.3.1 - 2026-11-23
 
 Adds an optional `DiagnosticReceiver` to an individual `Codex` instance.

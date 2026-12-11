@@ -58,6 +58,23 @@ final class WebSearchTest extends TestCase
         self::assertSame(1, new WebSearch($this->options())->search($this->request('empty'))->completedSearches);
     }
 
+    #[DataProvider('navigationModes')]
+    public function testNavigationKeepsTheCompletedSearchWithoutCountingAsAnother(string $mode): void
+    {
+        $result = new WebSearch($this->options())->search($this->request($mode));
+        self::assertSame(1, $result->completedSearches);
+        self::assertStringContainsString('PRIVATE_ANSWER', $result->text);
+        $this->assertChildStopped();
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function navigationModes(): iterable
+    {
+        foreach (['open-reference', 'open-url', 'find-reference', 'find-url'] as $mode) {
+            yield $mode => [$mode];
+        }
+    }
+
     #[DataProvider('invalidReceipts')]
     public function testClaimedIncompleteFailedAndForeignToolActivityCannotPass(string $mode): void
     {
@@ -75,7 +92,7 @@ final class WebSearchTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function invalidReceipts(): iterable
     {
-        foreach (['absent', 'hosted', 'pending', 'failed', 'malformed', 'duplicate', 'open-only', 'foreign-tool', 'turn-error', 'overflow'] as $mode) {
+        foreach (['absent', 'absent-action', 'hosted', 'pending', 'failed', 'malformed', 'duplicate', 'open-only', 'reference-only', 'navigation-missing-results', 'navigation-failed', 'unknown-action', 'foreign-tool', 'turn-error', 'overflow'] as $mode) {
             yield $mode => [$mode];
         }
     }

@@ -42,11 +42,12 @@ $chat = new Codex(new Options(
     binary: '/opt/codex/0.159.3/codex',
     workingDirectory: '/srv/stage-chat/work',
     codexHome: '/srv/stage-chat/codex',
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6-astra',
     outputSchema: '/srv/stage-chat/schema/answer.json',
     timeoutSeconds: 25,
-    reasoningEffort: 'low',
+    reasoningEffort: 'medium',
     serviceTier: 'fast',
+    modelCatalogPath: '/srv/stage-chat/vendor/skyyware/stage-chat-codex/resources/search-model-0.159.3.json',
 ));
 
 $response = $chat->complete(new Request(
@@ -167,6 +168,9 @@ answer, a hosted search event without results, or an unfinished search does
 not count. Opening a page alone does not satisfy this requirement.
 `completedSearches` proves execution, not the accuracy or freshness of every
 statement in the answer. Missing evidence returns `InvalidResponse`.
+Following a result by URL or reference preserves that search count. Navigation
+never counts as another search. The CLI represents a reference-based open as
+`other`; its structured completion is accepted only as a non-search receipt.
 
 Cancellation, process and output limits, content-free failures and optional
 `DiagnosticReceiver` are shared with `Codex`. Existing `Codex::complete` calls
@@ -245,14 +249,17 @@ verification with an authorized synthetic input.
 ```sh
 composer install
 composer check
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6.1-sol --concurrency 3
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6.1-sol --service-tier fast --concurrency 3
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-luna --concurrency 3 --image
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-luna --service-tier fast --concurrency 3 --image
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort max --concurrency 3
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort max --service-tier fast --concurrency 3
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort max --service-tier ultrafast --model-catalog /srv/stage-chat/models.json --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --model-catalog resources/search-model-0.159.3.json --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --model-catalog resources/search-model-0.159.3.json --service-tier fast --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event open-reference --concurrency 3
 ```
+
+These commands exercise the fixed Astra/Medium configuration. For another
+deployed selection, supply that exact model, reasoning and trusted catalog;
+add `--image` for JPEG input. Sol or Astra without a restrictive catalog can
+fail with `Tools enabled in the standard profile` on CLI 0.159.3. That is a
+real boundary failure; do not remove the assertion or treat it as a passing
+example. Verify Ultrafast only with a catalog that advertises it.
 
 `composer check` exercises real subprocess pipes with a local fake CLI,
 including cancellation, blocked stdin, timeouts, malformed and oversized

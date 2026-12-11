@@ -40,6 +40,9 @@ if ($mode !== 'absent') {
     if ($mode === 'hosted') {
         unset($item['results']);
     }
+    if ($mode === 'absent-action') {
+        unset($item['action']);
+    }
     if ($mode === 'failed') {
         $item['status'] = 'failed';
     }
@@ -49,11 +52,34 @@ if ($mode !== 'absent') {
     if ($mode === 'open-only') {
         $item['action'] = ['type' => 'open_page', 'url' => 'https://example.com/item'];
     }
+    if ($mode === 'reference-only') {
+        $item['action'] = ['type' => 'other'];
+    }
     if ($mode !== 'pending') {
         $events[] = ['type' => 'item.completed', 'item' => $item];
     }
     if ($mode === 'duplicate') {
         $events[] = ['type' => 'item.completed', 'item' => $item];
+    }
+    if (in_array($mode, ['open-reference', 'open-url', 'find-reference', 'find-url', 'navigation-missing-results', 'navigation-failed', 'unknown-action'], true)) {
+        $navigation = ['id' => 'navigation-2', 'type' => 'web_search', 'action' => ['type' => 'other'], 'results' => []];
+        if ($mode === 'open-url') {
+            $navigation['action'] = ['type' => 'open_page', 'url' => 'https://example.com/item'];
+        }
+        if (in_array($mode, ['find-reference', 'find-url'], true)) {
+            $navigation['action'] = ['type' => 'find_in_page', 'url' => $mode === 'find-url' ? 'https://example.com/item' : null, 'pattern' => 'Synthetic'];
+        }
+        if ($mode === 'navigation-missing-results') {
+            unset($navigation['results']);
+        }
+        if ($mode === 'navigation-failed') {
+            $navigation['status'] = 'failed';
+        }
+        if ($mode === 'unknown-action') {
+            $navigation['action'] = ['type' => 'unknown'];
+        }
+        $events[] = ['type' => 'item.started', 'item' => ['id' => 'navigation-2', 'type' => 'web_search']];
+        $events[] = ['type' => 'item.completed', 'item' => $navigation];
     }
     if ($mode === 'foreign-tool') {
         $events[] = ['type' => 'item.started', 'item' => ['type' => 'command_execution']];

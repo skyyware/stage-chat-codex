@@ -14,7 +14,6 @@ $directory = getenv('CODEX_HOME');
 if ($directory === false) {
     exit(9);
 }
-file_put_contents($directory . '/fixture.pid', (string) getmypid());
 $imageIndex = array_search('--image', $argv, true);
 if ($imageIndex !== false) {
     $path = $argv[$imageIndex + 1];
@@ -25,6 +24,8 @@ if ($imageIndex !== false) {
         'directoryMode' => fileperms(dirname($path)) & 0777,
     ], JSON_THROW_ON_ERROR));
 }
+file_put_contents($directory . '/fixture.pid.pending', (string) getmypid());
+rename($directory . '/fixture.pid.pending', $directory . '/fixture.pid');
 
 if ($mode === 'hang' || $mode === 'no-read') {
     sleep(5);
