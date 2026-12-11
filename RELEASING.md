@@ -29,10 +29,13 @@ For JPEG releases, execute the documented image call and verify its temporary
 file is removed. Keep a text-only call working without GD.
 Verify both this package's reference and the resolved Stage Chat reference.
 
-The current release is 0.3.1. It supports CLI versions 0.159.2, 0.159.3,
-0.160.0 and 0.167.0. It adds an opt-in diagnostic receiver and retains bounded
-JPEG input with GD validation and private temporary files. Run the diagnostic
-wire matrix with `--diagnostics` when changing failure classification.
+The current release is 0.4.0. Ordinary calls support CLI versions 0.159.2,
+0.159.3, 0.160.0 and 0.167.0. The separate live-search call and the verified
+tool-free planning selection use CLI 0.159.3 with Astra/Medium. Search uses
+only the default tier; the planning selection also supports Fast. This release
+retains the opt-in diagnostic receiver and bounded JPEG input with GD
+validation and private temporary files. Run the diagnostic wire matrix with
+`--diagnostics` when changing failure classification or receipt rejection.
 The 0.2.5 patch provides the same receiver without adding image input.
 Existing text calls, disabling flags and the trusted catalog
 requirement for Ultrafast remain unchanged. Use genuine catalog metadata for the wire check

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-11
 
 Adds the separate `WebSearch::search` call with a fixed CLI 0.159.3 / Astra
 Medium profile, a packaged public model definition and only `web.run`.
@@ -27,6 +27,14 @@ The wire probe exercises that sequence and separately reports model-endpoint
 and search-endpoint statuses. Schema and source validation remain with callers.
 With diagnostics enabled, the probe also checks the nullable diagnostic fields
 of a rejected search receipt, including failure after an earlier valid search.
+
+Upgrade by selecting the new API or catalog explicitly. Installing 0.4.0
+does not change existing callers' model, tier or effective tool selection.
+Search supports only CLI 0.159.3, Astra/Medium and the default tier. The
+packaged planning catalog was checked on that CLI with default and Fast tiers.
+Local PHP tests, synthetic wire checks on macOS and Linux, and independent
+review cover these paths. They do not establish real provider access or the
+correctness of an application's recommendations.
 
 ## 0.3.1 - 2026-11-23
 

@@ -7,8 +7,8 @@ definition has its own [Apache 2.0 license and provenance](resources/README.md).
 
 The current connector accepts Codex CLI 0.159.2, 0.159.3, 0.160.0 and 0.167.0. Other versions
 fail before receiving conversation data. Run the wire probe for the deployed
-binary and model before serving requests. This is an initial release with a
-deliberately narrow execution profile.
+binary and model before serving requests. Each mode has a deliberately narrow
+execution profile.
 
 ## Install
 
@@ -16,14 +16,15 @@ Install the public package from
 [Packagist](https://packagist.org/packages/skyyware/stage-chat-codex):
 
 ```sh
-composer require skyyware/stage-chat-codex:^0.3.1
+composer require skyyware/stage-chat-codex:^0.4.0
 ```
 
 Composer also installs Stage Chat. No GitHub account, SSH identity, or VCS
-override is required. Commit the application's lockfile. Version 0.3.0
-adds optional bounded JPEG input while preserving existing text calls; read
-[the changelog](CHANGELOG.md) before updating. Running real completions requires a separately installed, supported
-Codex CLI and an approved authenticated account.
+override is required. Commit the application's lockfile. Version 0.4.0 adds
+separate live search and an optional catalog for tool-free planning. Existing
+text and JPEG calls retain their API and configuration. Read
+[the changelog](CHANGELOG.md) before updating. Running real completions requires
+a separately installed, supported Codex CLI and an approved authenticated account.
 
 ## Use
 
