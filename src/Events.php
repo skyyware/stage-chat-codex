@@ -19,7 +19,7 @@ final class Events
     private bool $completed = false;
     private ?Diagnostic $diagnostic = null;
 
-    public function __construct(private readonly bool $diagnosticsEnabled = false)
+    public function __construct(private readonly bool $diagnosticsEnabled = false, private readonly ?SearchEvents $searches = null)
     {
     }
 
@@ -58,6 +58,8 @@ final class Events
             throw new Failure(FailureReason::InvalidResponse);
         }
 
+        $this->searches?->verify();
+
         return new Response($this->answer);
     }
 
@@ -93,7 +95,14 @@ final class Events
             case 'item.updated':
             case 'item.completed':
                 $item = $event['item'] ?? null;
+                if (is_array($item) && ($item['type'] ?? null) === 'web_search' && $this->searches !== null) {
+                    $this->searches->receive($event['type'], $item);
+                    return;
+                }
                 if (!is_array($item) || !in_array($item['type'] ?? null, ['agent_message', 'reasoning', 'error'], true)) {
+                    throw new Failure(FailureReason::InvalidResponse);
+                }
+                if ($item['type'] === 'error' && $this->searches !== null) {
                     throw new Failure(FailureReason::InvalidResponse);
                 }
                 if ($event['type'] === 'item.completed' && $item['type'] === 'agent_message') {

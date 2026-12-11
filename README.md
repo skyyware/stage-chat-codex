@@ -116,6 +116,53 @@ Authentication, retrieval, tenant isolation, safe HTML rendering, request and
 concurrency limits, browser history and the maximum number of answer points
 belong in the application. Stage core and Stage CMS are not runtime dependencies.
 
+## Separate live web search
+
+`WebSearch::search` makes a separate search request. It requires CLI 0.159.3,
+`gpt-6-astra`, `medium` reasoning and the default service tier. It uses the
+package's fixed public model definition; custom model catalogs, other models,
+other tiers and image input are not supported by this call.
+
+```php
+use Stage\Chat\Codex\WebSearch;
+
+$search = new WebSearch(new Options(
+    binary: '/opt/codex/0.159.3/codex',
+    workingDirectory: '/srv/stage-chat/search-work',
+    codexHome: '/srv/stage-chat/codex',
+    model: 'gpt-6-astra',
+    outputSchema: '/srv/stage-chat/schema/search.json',
+    reasoningEffort: 'medium',
+));
+
+$result = $search->search(new Request(
+    instructions: 'Find current public product information. Return JSON matching the search schema.',
+    context: 'A waterproof backpack available in Germany for at most EUR 60.',
+    messages: [new Message(Role::User, 'Find suitable options and cite their public pages.')],
+));
+
+$answer = json_decode($result->text, true, 32, JSON_THROW_ON_ERROR);
+$executedSearches = $result->completedSearches;
+```
+
+Use a new request containing only the criteria approved for external search.
+Do not pass a private chat transcript, names or unrelated retrieved context.
+The schema remains a static application file. The application validates the
+answer, links, product suitability and current prices before displaying them.
+
+Only the standalone `web.run` tool is offered. A successful return requires
+at least one completed search with a structured backend receipt. Empty results
+still count as an executed search. A model's claim, a list of links in its
+answer, a hosted search event without results, or an unfinished search does
+not count. Opening a page alone does not satisfy this requirement.
+`completedSearches` proves execution, not the accuracy or freshness of every
+statement in the answer. Missing evidence returns `InvalidResponse`.
+
+Cancellation, process and output limits, content-free failures and optional
+`DiagnosticReceiver` are shared with `Codex`. Existing `Codex::complete` calls
+keep their API and search-disabled profile. See
+[search verification](docs/operations.md#live-search-verification).
+
 ## Inspect one failure
 
 Versions 0.3.1 and 0.2.5 add an optional receiver to an individual `Codex`

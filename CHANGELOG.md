@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Adds the separate `WebSearch::search` call with a fixed CLI 0.159.3 / Astra
+Medium profile, a packaged public model definition and only `web.run`.
+It returns JSON text and the number of completed searches with structured
+backend receipts. Missing, incomplete or failed searches cannot be replaced
+by model-written citations. Existing `Codex::complete` calls retain their
+search-disabled profile, public signature and process limits.
+
+The synthetic wire check now inspects Responses Lite `additional_tools` as
+well as top-level tool declarations and exercises the actual standalone
+search endpoint. It verifies live access, tool scope, search receipts,
+concurrent isolation and content retention without using an account.
+Application owners verify their installed binary and approved service access.
+
 ## 0.3.1 - 2026-11-23
 
 Adds an optional `DiagnosticReceiver` to an individual `Codex` instance.

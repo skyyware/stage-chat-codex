@@ -5,11 +5,13 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Stage\Chat\Codex\Events;
+use Stage\Chat\Codex\SearchEvents;
 use Stage\Chat\Failure;
 use Stage\Chat\FailureReason;
 
 $diagnostics = ($argv[1] ?? '') === 'diagnostics';
-$events = new Events($diagnostics);
+$searches = ($argv[2] ?? '') === 'live' ? new SearchEvents() : null;
+$events = new Events($diagnostics, $searches);
 try {
     while (!feof(STDIN)) {
         $chunk = fread(STDIN, 8192);
@@ -23,6 +25,9 @@ try {
         throw new Failure(FailureReason::InvalidResponse);
     }
     $result = ['status' => 'complete', 'answer_sha256' => hash('sha256', $answer['answer'])];
+    if ($searches !== null) {
+        $result['completed_searches'] = $searches->count();
+    }
 } catch (Failure $failure) {
     $result = ['status' => 'failure', 'reason' => $failure->reason->value];
     if ($diagnostics) {

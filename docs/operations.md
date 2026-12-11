@@ -341,6 +341,61 @@ The subprocess tests also cover statusless authentication, unknown or embedded
 text, receiver isolation, callback failure, cancellation and timeouts. Their
 deadlines allow both CLI startup and the version check before the tested event.
 
+## Live search verification
+
+`WebSearch` supports exactly CLI 0.159.3, `gpt-6-astra`, `medium` and the
+default tier. Its fixed public model catalog suppresses model-defined
+execution, agent, patch and optional tools. Other profile settings remain
+disabled. It does not read an account catalog, select another model or
+change credentials. The account must already be approved for the application.
+
+Run the search transport check with an empty private fixture home:
+
+```sh
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event absent
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event failed
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event missing-results
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event hosted-failed
+```
+
+The fixture makes the real CLI call a loopback search endpoint. It checks
+`external_web_access=true`, only `web.run` in every tool declaration, the
+backend completion receipt and a matching final JSON object. The missing,
+failed and receipt-free cases must be rejected even if the model returns an
+answer afterward. An `empty` case proves that zero hits still represent an
+executed search. A `hosted-completed` event without the standalone receipt
+also fails. Both tool declaration locations must be checked: top-level
+`tools` and Responses Lite `input[type=additional_tools].tools`.
+
+For a tool-free planning call, opt that application's normal `Codex` instance
+into the same protected package catalog through `Options::$modelCatalogPath`.
+The normal profile retains `web_search=disabled`. Verify the exact combination:
+
+```sh
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --model-catalog resources/search-model-0.159.3.json --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --model-catalog resources/search-model-0.159.3.json --service-tier fast --concurrency 3
+```
+
+Both modes must expose zero tools, including in `additional_tools`. Ordinary
+feature flags alone do not establish that boundary when model metadata
+selects execution or agent capabilities. This explicit catalog selection is
+local to the caller; installing the package changes no existing selection.
+
+These tests use synthetic data, no service credentials and no external
+provider. They establish the CLI contract, not account entitlement or useful
+search results. The deployment owner runs one authorized synthetic live
+search through the application's actual PHP process and verifies the final
+answer and a positive `completedSearches` count. Its prompt must contain only
+approved anonymous criteria. Do not log raw search output, queries, event
+streams, provider errors or exception traces.
+
+The 0.159.3 hosted search event drops the upstream success/failure status.
+It is insufficient evidence on its own. Standalone search emits its completion
+with `results` only after a successful endpoint response. The adapter requires
+that structured receipt and rejects unfinished calls. This is an execution
+check; the application still checks source claims, URLs and suitability.
+
 ## Release checks
 
 Run `composer check` for every package release. After a profile, CLI, model,
