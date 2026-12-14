@@ -3,12 +3,19 @@
 Use the Codex CLI as a stateless chat provider from PHP. Each request returns
 one JSON answer. There is no conversation database or shared agent session.
 PHP 8.4 or newer, macOS or Linux, MIT licensed. The bundled public Codex model
-definition has its own [Apache 2.0 license and provenance](resources/README.md).
+definitions have their own [Apache 2.0 license and provenance](resources/README.md).
 
-The current connector accepts Codex CLI 0.159.2, 0.159.3, 0.160.0 and 0.167.0. Other versions
-fail before receiving conversation data. Run the wire probe for the deployed
-binary and model before serving requests. Each mode has a deliberately narrow
-execution profile.
+Choose one tested pair for live search and tool-free planning or evaluation.
+Both use `reasoningEffort: 'medium'`. The connector never substitutes a model.
+
+| Model | Codex CLI | Planning catalog under the installed package |
+| --- | --- | --- |
+| `gpt-6.3-astra` | `0.177.4` | `resources/search-model-0.177.4.json` |
+| `gpt-6-astra` | `0.159.3` | `resources/search-model-0.159.3.json` |
+
+CLI 0.177.4 is reserved for the first row. Other ordinary calls retain CLI
+0.159.2, 0.159.3, 0.160.0 and 0.167.0. A mismatched CLI fails before receiving
+conversation data. Run the wire probe on the deployed binary before serving requests.
 
 ## Install
 
@@ -16,13 +23,13 @@ Install the public package from
 [Packagist](https://packagist.org/packages/skyyware/stage-chat-codex):
 
 ```sh
-composer require skyyware/stage-chat-codex:^0.4.0
+composer require skyyware/stage-chat-codex:^0.4.1
 ```
 
 Composer also installs Stage Chat. No GitHub account, SSH identity, or VCS
-override is required. Commit the application's lockfile. Version 0.4.0 adds
-separate live search and an optional catalog for tool-free planning. Existing
-text and JPEG calls retain their API and configuration. Read
+override is required. Commit the application's lockfile. Version 0.4.1 adds
+explicit Astra 6.3 support. Upgrading the package leaves model selection
+with the application. Existing text and JPEG calls retain their API. Read
 [the changelog](CHANGELOG.md) before updating. Running real completions requires
 a separately installed, supported Codex CLI and an approved authenticated account.
 
@@ -40,15 +47,15 @@ use Stage\Chat\Request;
 use Stage\Chat\Role;
 
 $chat = new Codex(new Options(
-    binary: '/opt/codex/0.159.3/codex',
+    binary: '/opt/codex/0.177.4/codex',
     workingDirectory: '/srv/stage-chat/work',
     codexHome: '/srv/stage-chat/codex',
-    model: 'gpt-6-astra',
+    model: 'gpt-6.3-astra',
     outputSchema: '/srv/stage-chat/schema/answer.json',
     timeoutSeconds: 25,
     reasoningEffort: 'medium',
     serviceTier: 'fast',
-    modelCatalogPath: '/srv/stage-chat/vendor/skyyware/stage-chat-codex/resources/search-model-0.159.3.json',
+    modelCatalogPath: '/srv/stage-chat/vendor/skyyware/stage-chat-codex/resources/search-model-0.177.4.json',
 ));
 
 $response = $chat->complete(new Request(
@@ -69,7 +76,8 @@ does not switch models or retry with a different tier. Fast Mode requires
 account and model support and consumes more usage; see
 [availability and verification](docs/operations.md#fast-mode).
 
-For GPT-6 Astra, select `model: 'gpt-6-astra', reasoningEffort: 'max'`.
+For ordinary GPT-6 Astra calls outside the two profiles above, you can also
+select `model: 'gpt-6-astra', reasoningEffort: 'max'` with suitable metadata.
 Max works independently of the default or Fast tier. The default reasoning
 remains `low`; verify the selected model's support with the wire probe.
 For Ultrafast, select `serviceTier: 'ultrafast'` and
@@ -81,11 +89,12 @@ metadata fails before the CLI starts. A catalog check proves advertised
 capabilities; account access still requires a successful provider call.
 See [reasoning and Ultrafast limits](docs/operations.md#reasoning-and-ultrafast).
 
-For tool-free planning on CLI 0.159.3, opt the application's normal `Codex`
-instance into `model: 'gpt-6-astra'`, `reasoningEffort: 'medium'` and
-`modelCatalogPath: '/srv/stage-chat/vendor/skyyware/stage-chat-codex/resources/search-model-0.159.3.json'`.
-Use the actual protected package path. This call retains `web_search=disabled`;
-the fixed catalog removes model-defined execution and agent capabilities.
+For tool-free planning and evaluation, set `modelCatalogPath` to the absolute
+path of the installed file in the matching row. Astra 6.3 requires this file
+and checks its digest on every call. Missing or substituted files fail closed.
+For the original Astra model the packaged planning catalog remains opt-in.
+These calls retain `web_search=disabled`. The fixed catalogs remove
+model-defined execution and agent capabilities.
 Default and Fast tiers have a [dedicated wire check](docs/operations.md#live-search-verification).
 Disabling feature flags alone does not establish a tool-free request for every
 model catalog. Installing the package changes no existing caller's selection.
@@ -130,19 +139,19 @@ belong in the application. Stage core and Stage CMS are not runtime dependencies
 
 ## Separate live web search
 
-`WebSearch::search` makes a separate search request. It requires CLI 0.159.3,
-`gpt-6-astra`, `medium` reasoning and the default service tier. It uses the
-package's fixed public model definition; custom model catalogs, other models,
-other tiers and image input are not supported by this call.
+`WebSearch::search` makes a separate search request using either pair above.
+Set `medium` reasoning and leave both `serviceTier` and `modelCatalogPath`
+unset. Search uses the default tier and selects the matching packaged
+definition internally. It rejects catalog overrides and accepts text only.
 
 ```php
 use Stage\Chat\Codex\WebSearch;
 
 $search = new WebSearch(new Options(
-    binary: '/opt/codex/0.159.3/codex',
+    binary: '/opt/codex/0.177.4/codex',
     workingDirectory: '/srv/stage-chat/search-work',
     codexHome: '/srv/stage-chat/codex',
-    model: 'gpt-6-astra',
+    model: 'gpt-6.3-astra',
     outputSchema: '/srv/stage-chat/schema/search.json',
     reasoningEffort: 'medium',
 ));
@@ -250,12 +259,12 @@ verification with an authorized synthetic input.
 ```sh
 composer install
 composer check
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --model-catalog resources/search-model-0.159.3.json --concurrency 3
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --model-catalog resources/search-model-0.159.3.json --service-tier fast --concurrency 3
-python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --search-event open-reference --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.177.4/codex --model gpt-6.3-astra --reasoning-effort medium --model-catalog resources/search-model-0.177.4.json --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.177.4/codex --model gpt-6.3-astra --reasoning-effort medium --model-catalog resources/search-model-0.177.4.json --service-tier fast --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.177.4/codex --model gpt-6.3-astra --reasoning-effort medium --web-search --search-event open-reference --concurrency 3
 ```
 
-These commands exercise the fixed Astra/Medium configuration. For another
+These commands exercise the fixed Astra 6.3 profile. For another
 deployed selection, supply that exact model, reasoning and trusted catalog;
 add `--image` for JPEG input. Sol or Astra without a restrictive catalog can
 fail with `Tools enabled in the standard profile` on CLI 0.159.3. That is a
@@ -269,7 +278,8 @@ level. The tests need PHP's POSIX extension.
 
 The Python probe runs the actual CLI against a local synthetic server. It needs
 no account or model call. It verifies the exact model, service tier and reasoning
-effort. It decodes the actual CLI output with the connector's event decoder.
+effort, the CLI version and the strict response schema. It decodes the
+actual CLI output with the connector's event decoder.
 It also checks both tool lists: no tools for ordinary planning, or only
 `web.run` for separate search. It checks that response storage is disabled,
 personal configuration is ignored, context stays in the user data,

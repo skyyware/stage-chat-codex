@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.1 - 2026-12-14
+
+Adds `gpt-6.3-astra` with medium reasoning on Codex CLI 0.177.4. Select
+the two together. For planning and evaluation with `Codex::complete`, set
+`modelCatalogPath` to the installed `resources/search-model-0.177.4.json`
+and use the default tier or Fast. For `WebSearch::search`, omit the catalog
+and tier. The connector checks the packaged definition on each 6.3 call.
+
+The original `gpt-6-astra` search profile stays on CLI 0.159.3. Other
+existing CLI selections and public signatures are unchanged. There is no
+automatic model selection, version fallback or change to account access.
+The wire probe now checks the profile's CLI version and strict output
+schema as well as both tool lists and the search receipts.
+
 ## 0.4.0 - 2026-12-11
 
 Adds the separate `WebSearch::search` call with a fixed CLI 0.159.3 / Astra

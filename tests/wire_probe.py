@@ -136,6 +136,10 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
         (root / "work").mkdir(mode=0o700)
         (root / "codex").mkdir(mode=0o700)
         (root / "codex" / "config.toml").write_text('developer_instructions = "UNEXPECTED_USER_CONFIG_SENTINEL"\n')
+        version = subprocess.check_output([binary, "--version"], text=True, timeout=5, cwd=root / "work",
+                                          env={"CODEX_HOME": str(root / "codex"), "PATH": os.environ["PATH"]},
+                                          stderr=subprocess.DEVNULL).strip()
+        schema = json.loads((package / "tests" / "fixtures" / "answer.json").read_text())
         specifications = []
         image_digests = {}
         for index, request_marker in enumerate(markers):
@@ -145,10 +149,9 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
             arguments.extend([service_tier or "", reasoning_effort, model_catalog_path or ""])
             if image:
                 arguments.extend([str(root / ("image-" + str(index) + ".jpg")), str(index * 8)])
-            elif live_search:
+            else:
                 arguments.extend(["", ""])
-            if live_search:
-                arguments.append("live")
+            arguments.extend(["live" if live_search else "", version])
             specification = json.loads(subprocess.check_output(arguments, timeout=10))
             if request_marker in json.dumps(specification["command"]):
                 raise RuntimeError("Conversation leaked into arguments")
@@ -236,6 +239,9 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                 raise RuntimeError("Reasoning effort changed")
             if request.get("store") is not False:
                 raise RuntimeError("Provider response storage enabled")
+            output = request.get("text", {}).get("format", {})
+            if output.get("type") != "json_schema" or output.get("strict") is not True or output.get("schema") != schema:
+                raise RuntimeError("Static response schema changed")
             tools = request.get("tools", []) + [tool for item in request.get("input", [])
                                                if item.get("type") == "additional_tools" for tool in item.get("tools", [])]
             if live_search:
@@ -299,7 +305,6 @@ def run(binary, php, model, service_tier, reasoning_effort, model_catalog_path, 
                 raise RuntimeError("Cannot inspect " + file.name + ": " + str(error)) from error
             finally:
                 connection.close()
-        version = subprocess.check_output([binary, "--version"], text=True, timeout=5).strip()
         print(json.dumps({"cli": version, "model": model, "service_tier": captured[0].get("service_tier"),
                           "reasoning_effort": captured[0].get("reasoning", {}).get("effort"), "requests": len(captured), "tools": 1 if live_search else 0,
                           "live_search": live_search, "search_event": search_event if live_search else None,

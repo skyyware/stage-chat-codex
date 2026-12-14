@@ -46,14 +46,11 @@ final readonly class Completion
     {
         try {
             ModelCatalog::verify($this->options);
-            if ($liveSearch) {
-                SearchModel::verify($this->options);
-            }
+            $profile = new Profile($this->options, $liveSearch);
         } catch (InvalidArgumentException) {
             $diagnostic = new Diagnostic(DiagnosticClass::ModelCatalog);
             throw new Failure(FailureReason::Unavailable);
         }
-        $profile = new Profile($this->options, $liveSearch);
         $process = new Process();
         $deadline = hrtime(true) / 1e9 + $this->options->timeoutSeconds;
         $version = '';
@@ -61,8 +58,7 @@ final readonly class Completion
             [$this->options->binary, '--version'], '', $profile->environment(), $this->options->workingDirectory,
             $deadline, 1024, static function (string $chunk) use (&$version): void { $version .= $chunk; }, $cancelled,
         );
-        $versions = $liveSearch ? ['codex-cli 0.159.3'] : ['codex-cli 0.159.2', 'codex-cli 0.159.3', 'codex-cli 0.160.0', 'codex-cli 0.167.0'];
-        if (!in_array(trim($version), $versions, true)) {
+        if (!$profile->supportsVersion(trim($version))) {
             $diagnostic = new Diagnostic(DiagnosticClass::CliVersion);
             throw new Failure(FailureReason::Unavailable);
         }

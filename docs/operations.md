@@ -15,8 +15,8 @@ verified installation path on your host.
 Model metadata can offer execution or agent tools despite disabled feature
 flags. Check both top-level `tools` and Responses Lite
 `input[type=additional_tools].tools` for the exact deployed selection. The
-[fixed Astra planning catalog](#live-search-verification) provides an opt-in
-tool-free configuration; existing callers are not changed automatically.
+[fixed Astra planning catalogs](#live-search-verification) allow tool-free
+requests. Select the matching catalog explicitly when configuring `Codex`.
 The historical matrices below checked only top-level tools. Their other
 observations still apply, but they do not establish absence of tools in the
 second location. The probe now checks both.
@@ -363,13 +363,43 @@ deadlines allow both CLI startup and the version check before the tested event.
 
 ## Live search verification
 
-`WebSearch` supports exactly CLI 0.159.3, `gpt-6-astra`, `medium` and the
-default tier. Its fixed public model catalog suppresses model-defined
+Choose the CLI and model together. Keep the old executable available for
+existing callers. Installing a newer binary alone never upgrades the model.
+
+| CLI | Model with `medium` reasoning | Planning and evaluation | Search |
+| --- | --- | --- | --- |
+| 0.177.4 | `gpt-6.3-astra` | Require `resources/search-model-0.177.4.json` | Default tier |
+| 0.159.3 | `gpt-6-astra` | Opt in with `resources/search-model-0.159.3.json` | Default tier |
+
+`Codex::complete` supports default and Fast for both planning selections.
+For 6.3, set the absolute installed catalog path. A missing, changed or
+substituted catalog fails with `model_catalog` at completion. Unsupported
+CLI pairings fail with `cli_version` before the CLI receives the request.
+Invalid options can also fail at construction. Keep the executable and
+catalog under administrator control. The version check cannot authenticate
+an executable. Check its digest against your verified distribution.
+
+For `WebSearch`, leave `modelCatalogPath` and `serviceTier` unset.
+Its fixed public model catalog suppresses model-defined
 execution, agent, patch and optional tools. Other profile settings remain
 disabled. It does not read an account catalog, select another model or
 change credentials. The account must already be approved for the application.
 
-Run the search transport check with an empty private fixture home:
+Run the probes on the selected pair. The probe creates an empty private
+fixture home, checks the real CLI version and verifies the strict output
+schema on every model request. For 6.3 run the following checks.
+
+```sh
+python3 -B tests/wire_probe.py --binary /opt/codex/0.177.4/codex --model gpt-6.3-astra --reasoning-effort medium --model-catalog resources/search-model-0.177.4.json --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.177.4/codex --model gpt-6.3-astra --reasoning-effort medium --model-catalog resources/search-model-0.177.4.json --service-tier fast --concurrency 3
+python3 -B tests/wire_probe.py --binary /opt/codex/0.177.4/codex --model gpt-6.3-astra --reasoning-effort medium --web-search --search-event open-reference --concurrency 3
+for event in completed empty absent failed missing-results hosted-completed hosted-failed open-url find-reference find-url reference-only navigation-failed navigation-missing-results
+do
+    python3 -B tests/wire_probe.py --binary /opt/codex/0.177.4/codex --model gpt-6.3-astra --reasoning-effort medium --web-search --search-event "$event" || exit 1
+done
+```
+
+The previous pair keeps its own search checks.
 
 ```sh
 python3 -B tests/wire_probe.py --binary /opt/codex/0.159.3/codex --model gpt-6-astra --reasoning-effort medium --web-search --concurrency 3

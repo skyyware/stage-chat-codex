@@ -13,7 +13,7 @@ the documented default and Fast wire probes on the target binary and host,
 with success, rejection, and concurrency checks. Image changes need the same
 matrix with `--image`, plus private-file cleanup checks through `Codex::complete`.
 The separate `WebSearch` profile supports only the default tier. Run its
-documented success and receipt-rejection cases on CLI 0.159.3 with Astra/Medium.
+documented success and receipt-rejection cases on both supported pairs.
 Verify optional tool-free planning with the packaged catalog in both default
 and Fast tiers. Inspect both tool-declaration locations; historical checks
 of only the top-level list are insufficient for this boundary.
@@ -29,10 +29,13 @@ For JPEG releases, execute the documented image call and verify its temporary
 file is removed. Keep a text-only call working without GD.
 Verify both this package's reference and the resolved Stage Chat reference.
 
-The current release is 0.4.0. Ordinary calls support CLI versions 0.159.2,
-0.159.3, 0.160.0 and 0.167.0. The separate live-search call and the verified
-tool-free planning selection use CLI 0.159.3 with Astra/Medium. Search uses
-only the default tier; the planning selection also supports Fast. This release
+The current release is 0.4.1. Ordinary calls retain CLI versions 0.159.2,
+0.159.3, 0.160.0 and 0.167.0. CLI 0.177.4 is reserved for `gpt-6.3-astra`
+with medium reasoning. Verify that pair and the existing `gpt-6-astra`
+with CLI 0.159.3 and medium reasoning. Reject crossed pairs before sending
+input. Check the packaged catalog against its pinned upstream definition
+and the five restrictions in [resources](resources/README.md).
+Search uses only the default tier. Planning also supports Fast. This release
 retains the opt-in diagnostic receiver and bounded JPEG input with GD
 validation and private temporary files. Run the diagnostic wire matrix with
 `--diagnostics` when changing failure classification or receipt rejection.
